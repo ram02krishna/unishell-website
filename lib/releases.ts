@@ -60,9 +60,16 @@ function fallback(): Release[] {
  */
 export async function getReleases(): Promise<Release[]> {
   try {
-    const headers: Record<string, string> = { Accept: "application/vnd.github+json" };
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "unishell-website",
+    };
     if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers, next: { revalidate: 600 } });
+    const res = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, {
+      headers,
+      next: { revalidate: 600 },
+      signal: AbortSignal.timeout(5000),
+    });
     if (!res.ok) throw new Error(String(res.status));
     const list: any[] = await res.json();
     const rels = list

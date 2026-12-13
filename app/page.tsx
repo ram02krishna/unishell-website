@@ -4,6 +4,8 @@ import Cmd from "@/components/Cmd";
 import { getReleases, REPO } from "@/lib/releases";
 import { NOTES, EARLIER } from "@/lib/changelog";
 
+export const revalidate = 600;
+
 const GH = `https://github.com/${REPO}`;
 
 // Same job, three ways to type it. Taken from the command translation table in the README.

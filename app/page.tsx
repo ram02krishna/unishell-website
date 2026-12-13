@@ -1,28 +1,82 @@
 import Terminal from "@/components/Terminal";
-import Downloads from "@/components/Downloads";
-import { getRelease, REPO } from "@/lib/releases";
+import Downloads, { type VersionView } from "@/components/Downloads";
+import Cmd from "@/components/Cmd";
+import { getReleases, REPO } from "@/lib/releases";
+import { NOTES, EARLIER } from "@/lib/changelog";
 
 const GH = `https://github.com/${REPO}`;
 
-const FEATURES = [
-  { t: "39 native builtins", d: "ls, cat, cp, mv, rm, grep, find, sort, ps, kill, df and more, written in Go. Same flags and output on every OS, with / paths and \\n line endings.", w: 2 },
-  { t: "Keep your muscle memory", d: "Mix Bash, cmd and PowerShell, even in one pipeline. Run explain dir /a to see the equivalent in every dialect.", code: "explain dir /a" },
-  { t: "Real scripting", d: "if, for, while, functions and .ush script files, plus $(...) substitution and ~/.unishrc.", code: "unishell examples/platform_check.ush" },
-  { t: "Made for daily use", d: "Persistent history with Ctrl-R, syntax highlighting, tab completion in all three dialects, and native PTY and ConPTY so vim, ssh and top just work.", w: 2 },
-  { t: "Plugins and SSH", d: "Extend it in any language with unishell-<name> JSON-RPC plugins. Run remote user@host with strict known_hosts checks and automatic OS translation." },
-  { t: "Safety guard", d: "Warns before recursive deletes like rm -rf / or Remove-Item -Recurse -Force ~ in any dialect." },
+// Same job, three ways to type it. Taken from the command translation table in the README.
+const SAME = [
+  { task: "List files", bash: "ls -a -R", cmd: "dir /a /s", ps: "Get-ChildItem -Force -Recurse" },
+  { task: "Show a file", bash: "cat file.txt", cmd: "type file.txt", ps: "Get-Content file.txt" },
+  { task: "Copy files", bash: "cp -r src dst", cmd: "copy src dst", ps: "Copy-Item -Recurse src dst" },
+  { task: "Delete a folder", bash: "rm -rf dir", cmd: "del /s /q dir", ps: "Remove-Item -Recurse -Force dir" },
+  { task: "Search text", bash: "grep -in pat file", cmd: "findstr /i /n pat file", ps: "Select-String -Pattern pat file" },
+  { task: "List processes", bash: "ps", cmd: "tasklist", ps: "Get-Process" },
 ];
 
-const STARTERS = [
-  "grep -c and grep -q flags",
-  "sort -k column sorting",
-  "Translate PowerShell Test-Path to test",
-  "unishell --version flag",
-  "{time} placeholder in UNISHELL_PROMPT",
+const FEATURES = [
+  { t: "Keep the commands you already know", d: "Type ls -al, dir /a or Get-ChildItem -Force, whichever you remember. UniShell understands all three, even mixed in a single pipeline.", w: 2 },
+  { t: "The same result on every OS", d: "88 built-in commands, written in Go, behave the same on Windows, macOS and Linux: the same flags, the same output, forward-slash paths and matching line endings. No more GNU versus BSD surprises." },
+  { t: "Learn the other shells as you go", d: "Put explain in front of any command to see its Bash, cmd and PowerShell equivalents. Handy when you move between machines or help someone else.", code: "explain dir /a" },
+  { t: "Comfortable for everyday work", d: "Searchable history with Ctrl-R, syntax highlighting, tab completion in all three dialects and your current Git branch in the prompt. Interactive programs like vim, ssh and top work as they should.", w: 2 },
+  { t: "Scripts that run anywhere", d: "Write .ush scripts with if, for, while and functions, then run the same file on any OS. Check $UNISHELL_OS when you need to branch by system.", code: "unishell examples/platform_check.ush" },
+  { t: "A safety net for deletes", d: "UniShell asks before recursive deletes like rm -rf / or Remove-Item -Recurse -Force ~, in any dialect. Set UNISHELL_SAFETY=0 if you want it off." },
+  { t: "Reach remote machines", d: "Run remote user@host to connect over SSH. UniShell checks the host against your known_hosts file and translates your commands for the remote system.", code: "remote user@host" },
 ];
+
+// Open starter tasks, from docs/good-first-issues.md. Each is small and lives in one or two files.
+const STARTERS = [
+  { t: "grep -c and grep -q flags", f: "internal/builtins/grep.go" },
+  { t: "sort -k column sorting", f: "internal/builtins/sort.go" },
+  { t: "wc -m character counting", f: "internal/builtins/wc.go" },
+  { t: "head and tail -q / -v header flags", f: "internal/builtins/head.go, tail.go" },
+  { t: "Translate PowerShell Test-Path to test", f: "internal/dialect, internal/translate" },
+  { t: "unishell --version flag", f: "cmd/unishell/main.go" },
+];
+
+const RUN = `# Start the interactive shell
+unishell
+
+# Run one command and exit
+unishell -c "cat README.md | grep -i shell | wc -l"
+
+# Run a script
+unishell examples/platform_check.ush`;
+
+const TRY = `ls -al
+dir /a
+Get-ChildItem -Force
+explain dir /a`;
+
+const SETUP = `git clone ${GH}.git
+cd unishell
+git checkout -b feat/my-change
+
+go run ./cmd/unishell   # try your change
+go vet ./...
+go build ./...
+go test -race ./...     # use go test ./... on Windows`;
 
 export default async function Home() {
-  const rel = await getRelease();
+  const releases = await getReleases();
+  const rel = releases[0];
+  const versions: VersionView[] = releases.map((r, i) => {
+    const n = NOTES[r.version];
+    return {
+      version: r.version,
+      isLatest: i === 0,
+      date: n?.date ?? r.date,
+      summary: n?.summary,
+      hasNotes: !!n,
+      added: n?.added ?? [],
+      fixed: n?.fixed ?? [],
+      assets: r.assets,
+      checksumsUrl: r.checksumsUrl,
+      notesUrl: `${GH}/releases/tag/${r.tag}`,
+    };
+  });
   return (
     <>
       <header className="nav">
@@ -40,13 +94,13 @@ export default async function Home() {
           <div>
             <h1>One shell for every operating system.</h1>
             <p className="lead">
-              Type Bash, Windows cmd or PowerShell commands on Windows, macOS and Linux. UniShell gives you identical output and pipeline behavior everywhere.
+              Know ls from Linux, dir from Windows or Get-ChildItem from PowerShell? Type any of them on Windows, macOS or Linux and get the same result.
             </p>
             <div className="cta">
               <a className="btn" href="#download">Download v{rel.version}</a>
-              <a className="btn ghost" href={GH}>View source</a>
+              <a className="btn ghost" href={GH}>View on GitHub</a>
             </div>
-            <p className="meta">Free and open source (MIT). One static binary, no dependencies.</p>
+            <p className="meta">Free and open source (MIT). A single file with nothing else to install.</p>
           </div>
           <Terminal />
         </section>
@@ -62,11 +116,41 @@ export default async function Home() {
               <div className="bar o"><i style={{ width: "100%" }} /><span>{b.ol} {b.o} ms</span></div>
             </div>
           ))}
-          <p className="note">Median times from the project's own benchmarks on a Windows laptop. Methodology is in docs/benchmarks.md.</p>
+          <p className="note">Median times from the project&rsquo;s own benchmarks on a Windows laptop. Methodology is in <a href={`${GH}/blob/main/docs/benchmarks.md`}>docs/benchmarks.md</a>.</p>
         </section>
 
         <section id="features" className="sec">
           <h2>Everything you already type, working everywhere</h2>
+          <p className="lead">
+            If you switch between Windows, macOS and Linux, you have probably typed the right command for the wrong system. UniShell understands all of them, so the same job works however you type it.
+          </p>
+
+          <div className="tbl" role="region" aria-label="The same task typed in Bash, cmd and PowerShell" tabIndex={0}>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Task</th>
+                  <th scope="col" className="d-bash"><i />Bash</th>
+                  <th scope="col" className="d-cmd"><i />cmd</th>
+                  <th scope="col" className="d-ps"><i />PowerShell</th>
+                </tr>
+              </thead>
+              <tbody>
+                {SAME.map((r) => (
+                  <tr key={r.task}>
+                    <th scope="row">{r.task}</th>
+                    <td><code>{r.bash}</code></td>
+                    <td><code>{r.cmd}</code></td>
+                    <td><code>{r.ps}</code></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="note">
+            Type whichever column you remember. UniShell runs all three the same way on every system. See the <a href={`${GH}#command-translation-reference`}>full translation table</a> for more.
+          </p>
+
           <div className="grid">
             {FEATURES.map((f) => (
               <article key={f.t} className={f.w ? "span2" : ""}>
@@ -80,29 +164,52 @@ export default async function Home() {
 
         <section id="download" className="sec dark">
           <h2>Download UniShell</h2>
-          <p className="lead">Pick your system. Downloads come straight from the latest release.</p>
-          <Downloads version={rel.version} assets={rel.assets} checksumsUrl={rel.checksumsUrl} />
+          <p className="lead">Pick a version and your system. Downloads come straight from GitHub releases, and the latest is selected for you.</p>
+          <Downloads versions={versions} earlier={EARLIER} changelogUrl={`${GH}/blob/main/CHANGELOG.md`} />
+
+          <h3 className="h3">After installing</h3>
+          <div className="two">
+            <Cmd title="Run it" cmd={RUN} />
+            <Cmd title="Then try mixing dialects at the prompt" cmd={TRY} />
+          </div>
+          <p className="note">
+            On Windows, if <code>unishell</code> isn&rsquo;t recognised, add <code>{"%LOCALAPPDATA%\\Programs\\UniShell\\bin"}</code> to your User PATH and open a new terminal.
+          </p>
         </section>
 
         <section id="contribute" className="sec">
           <h2>Help build UniShell</h2>
-          <p className="lead">Contributions of any size are welcome: new builtins, dialect translations, tests, docs and bug reports.</p>
+          <p className="lead">
+            UniShell is free, MIT-licensed and built in the open. You don&rsquo;t need to know shell internals to help: a missing flag, a new command translation, a test or a doc fix all count.
+          </p>
           <div className="two">
-            <div className="cmd">
-              <div className="cmd-h"><span>Get set up</span></div>
-              <pre>{`git clone ${GH}.git\ncd unishell\ngit checkout -b feat/my-change\n\ngo vet ./...\ngo build ./...\ngo test -race ./...`}</pre>
+            <div>
+              <h3 className="h3">Get set up</h3>
+              <Cmd title="Clone, build and try your change" cmd={SETUP} />
+              <p className="note">You need Go, in the version listed in go.mod. Commit messages follow Conventional Commits (feat, fix, docs). Builtins write through <code>builtins.IO</code> so output stays identical on every OS.</p>
             </div>
             <div>
-              <h3 className="h3">Good first issues</h3>
-              <ul className="list">{STARTERS.map((s) => <li key={s}>{s}</li>)}</ul>
-              <p className="note">Use Conventional Commits (feat, fix, docs) and keep builtins writing through builtins.IO so behavior stays identical on every OS.</p>
+              <h3 className="h3">Good first tasks</h3>
+              <ul className="list">
+                {STARTERS.map((s) => <li key={s.t}><b>{s.t}</b><code>{s.f}</code></li>)}
+              </ul>
               <div className="cta">
-                <a className="btn" href={`${GH}/issues?q=is%3Aopen+label%3A%22good+first+issue%22`}>Browse issues</a>
+                <a className="btn" href={`${GH}/blob/main/docs/good-first-issues.md`}>See all starter tasks</a>
                 <a className="btn ghost" href={`${GH}/blob/main/CONTRIBUTING.md`}>Contributing guide</a>
                 <a className="btn ghost" href={`${GH}/issues/new/choose`}>Report a bug</a>
               </div>
             </div>
           </div>
+
+          <h3 className="h3">How it works inside</h3>
+          <ol className="steps">
+            <li><b>Read</b>internal/lexer and internal/parser turn what you type into a command tree.</li>
+            <li><b>Translate</b>internal/dialect and internal/translate turn Bash, cmd and PowerShell syntax into one canonical command. This is the step explain shows.</li>
+            <li><b>Run</b>internal/executor runs it with pipes and redirections, using a native builtin, a plugin, a pseudo-terminal, an SSH session or an external program.</li>
+          </ol>
+          <p className="note">
+            Prefer another language? Plugins are plain executables named <code>{"unishell-<name>"}</code> that talk JSON-RPC over stdin and stdout. Read the <a href={`${GH}/blob/main/docs/plugins.md`}>plugin guide</a> or the <a href={`${GH}/blob/main/docs/architecture.md`}>architecture notes</a>.
+          </p>
         </section>
       </main>
 

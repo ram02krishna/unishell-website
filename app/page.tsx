@@ -114,8 +114,13 @@ export default async function Home() {
           ].map((b) => (
             <div key={b.t}>
               <h3>{b.t}</h3>
-              <div className="bar"><i style={{ width: `${Math.max(2, (b.u / b.o) * 100)}%` }} /><span>UniShell {b.u} ms</span></div>
-              <div className="bar o"><i style={{ width: "100%" }} /><span>{b.ol} {b.o} ms</span></div>
+              <p className="x">About {Math.round(b.o / b.u)}× faster than {b.ol}</p>
+              {[{ n: "UniShell", ms: b.u, o: false }, { n: b.ol, ms: b.o, o: true }].map((r) => (
+                <div className={`brow${r.o ? " o" : ""}`} key={r.n}>
+                  <div className="blab"><span>{r.n}</span><span>{r.ms} ms</span></div>
+                  <div className="bar" role="img" aria-label={`${r.n}: ${r.ms} milliseconds`}><i style={{ width: `${Math.max(2, (r.ms / b.o) * 100)}%` }} /></div>
+                </div>
+              ))}
             </div>
           ))}
           <p className="note">Median times from the project&rsquo;s own benchmarks on a Windows laptop. Methodology is in <a href={`${GH}/blob/main/docs/benchmarks.md`}>docs/benchmarks.md</a>.</p>
@@ -166,7 +171,7 @@ export default async function Home() {
 
         <section id="download" className="sec dark">
           <h2>Download UniShell</h2>
-          <p className="lead">Pick a version and your system. Downloads come straight from GitHub releases, and the latest is selected for you.</p>
+          <p className="lead">Choose a version and your system, then download the archive or copy an install command. Files come straight from GitHub releases, and the latest version is selected for you.</p>
           <Downloads versions={versions} earlier={EARLIER} changelogUrl={`${GH}/blob/main/CHANGELOG.md`} />
 
           <h3 className="h3">After installing</h3>

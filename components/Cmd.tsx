@@ -1,11 +1,12 @@
 "use client";
 import { useState } from "react";
 
-export function Copy({ text }: { text: string }) {
-  const [ok, setOk] = useState(false);
+export function Copy({ text, label }: { text: string; label?: string }) {
+  const [s, setS] = useState<"idle" | "ok" | "fail">("idle");
+  const flash = (v: "ok" | "fail") => { setS(v); setTimeout(() => setS("idle"), 1800); };
   return (
-    <button className="copy" onClick={() => navigator.clipboard.writeText(text).then(() => { setOk(true); setTimeout(() => setOk(false), 1500); })}>
-      {ok ? "Copied" : "Copy"}
+    <button className="copy" onClick={() => navigator.clipboard.writeText(text).then(() => flash("ok"), () => flash("fail"))}>
+      {s === "ok" ? "Copied" : s === "fail" ? "Copy failed" : <>Copy{label && <span className="sr"> {label}</span>}</>}
     </button>
   );
 }
@@ -14,7 +15,7 @@ export function Copy({ text }: { text: string }) {
 export default function Cmd({ title, cmd }: { title: string; cmd: string }) {
   return (
     <div className="cmd">
-      <div className="cmd-h"><span>{title}</span><Copy text={cmd} /></div>
+      <div className="cmd-h"><span>{title}</span><Copy text={cmd} label={title} /></div>
       <pre>{cmd}</pre>
     </div>
   );
